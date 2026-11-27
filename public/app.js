@@ -102,8 +102,18 @@
       } else {
         const inviteResponse = await fetchWithRetry("/api/invitation/" + encodeURIComponent(invitationToken));
         const inviteData = await inviteResponse.json();
-        if (!inviteResponse.ok || !inviteData.valid) throw new Error(inviteData.error || "Link de convite inválido.");
-        if (inviteData.videoWatched) {
+        // Um convite consumido continua disponível para consultar a festa.
+        // A API mantém o bloqueio de novos cadastros para este mesmo link.
+        const alreadyRegistered = inviteResponse.status === 410 && inviteData.code === "ALREADY_REGISTERED";
+        if ((!inviteResponse.ok || !inviteData.valid) && !alreadyRegistered) throw new Error(inviteData.error || "Link de convite inválido.");
+        if (alreadyRegistered) {
+          form.hidden = true;
+          $("#invite-access-message").hidden = false;
+          $("#invite-access-message").textContent = "A resposta deste convite já foi registrada. O cadastro está encerrado, mas você pode consultar a data, o horário e o endereço da festa sempre que precisar.";
+          const continueButton = $("#continue-to-rsvp");
+          if (continueButton) continueButton.textContent = "Ver situação do convite →";
+        }
+        if (inviteData.videoWatched || alreadyRegistered) {
           // Somente a API libera os atalhos em visitas posteriores.
           window.unlockInviteNavigation?.(true);
           const video = $("#invite-video");
